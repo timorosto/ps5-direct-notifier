@@ -6,7 +6,7 @@ const TEST_ALERT = process.env.TEST_ALERT === "true";
 const CONSOLE_NAME = "PS5 Pro Console (2 TB)";
 const PRO_URL = "https://direct.playstation.com/en-us/buy-consoles/playstation5-pro-console";
 
-// Stay active for 5.5 minutes per GitHub run, checking every 10 seconds
+// Loop for 5.5 minutes checking every 10 seconds so overlapping 5-min triggers leave zero gap
 const RUN_DURATION_MS = 5.5 * 60 * 1000;
 const CHECK_INTERVAL_MS = 10 * 1000;
 
@@ -64,20 +64,36 @@ async function checkOnce(page, isFirstLoad) {
     return false;
   }
 
-  const isUnavailable = /currently unavailable|out of stock/i.test(bodyText);
-  const addButton = page
-    .locator('button:has-text("Add"), a:has-text("Add to Cart")')
-    .first();
-  const hasAddButton =
-    (await addButton.count()) > 0 && (await addButton.isVisible());
+  // Only check the top hero buy-box text so footer/related items never cause false negatives
+  const heroText = bodyText.slice(0, 1800);
+  const heroUnavailable = /currently unavailable|out of stock/i.test(heroText);
 
-  if (!isUnavailable && hasAddButton) {
+  // Look for an active, visible "Add" or "Add to Cart" button
+  const buttons = page.locator("button:visible, a:visible");
+  const count = await buttons.count();
+  let hasActiveAddButton = false;
+
+  for (let i = 0; i < count; i++) {
+    const btn = buttons.nth(i);
+    const label = (await btn.innerText()).trim().toLowerCase();
+    if (label === "add" || label === "add to cart") {
+      const disabled = await btn.isDisabled().catch(() => false);
+      if (!disabled) {
+        hasActiveAddButton = true;
+        break;
+      }
+    }
+  }
+
+  if (!heroUnavailable && hasActiveAddButton) {
     console.log(`[IN STOCK] ${CONSOLE_NAME} | ${getPSTTime()} PST`);
     await sendSpamBurst();
     return true;
   }
 
-  console.log(`[OUT OF STOCK] ${CONSOLE_NAME} | Checked at ${getPSTTime()} PST`);
+  console.log(
+    `[OUT OF STOCK] ${CONSOLE_NAME} | AddBtn:${hasActiveAddButton} | ${getPSTTime()} PST`
+  );
   return false;
 }
 
