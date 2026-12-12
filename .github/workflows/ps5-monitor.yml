@@ -2,7 +2,6 @@ name: PS5 Direct Restock Monitor
 
 on:
   schedule:
-    # Runs automatically every 5 minutes 24/7 on GitHub servers
     - cron: "*/5 * * * *"
   workflow_dispatch:
     inputs:
@@ -25,7 +24,7 @@ jobs:
       - name: Setup Node.js
         uses: actions/setup-node@v4
         with:
-          node-version: "20"
+          node-version: "22"
 
       - name: Install Playwright & Chromium
         run: npm install playwright && npx playwright install chromium
