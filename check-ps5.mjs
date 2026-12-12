@@ -6,11 +6,14 @@ const TEST_ALERT = process.env.TEST_ALERT === "true";
 const CONSOLE_NAME = "PS5 Pro Console (2 TB)";
 const PRO_URL = "https://direct.playstation.com/en-us/buy-consoles/playstation5-pro-console";
 
-// Stay active for 5.5 minutes per GitHub run, checking every 20 seconds
+// Stay active for 5.5 minutes per GitHub run, checking every 10 seconds
 const RUN_DURATION_MS = 5.5 * 60 * 1000;
-const CHECK_INTERVAL_MS = 20 * 1000;
+const CHECK_INTERVAL_MS = 10 * 1000;
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+
+const getPSTTime = () =>
+  new Date().toLocaleTimeString("en-US", { timeZone: "America/Los_Angeles" });
 
 async function sendAlert(title, message, priority = "max") {
   const res = await fetch(`https://ntfy.sh/${NTFY_TOPIC}`, {
@@ -57,7 +60,7 @@ async function checkOnce(page, isFirstLoad) {
     bodyText.includes("Access Denied") ||
     !bodyText.includes("PlayStation")
   ) {
-    console.log(`[BLOCKED] ${CONSOLE_NAME} | Title: "${pageTitle}"`);
+    console.log(`[BLOCKED] ${CONSOLE_NAME} | Title: "${pageTitle}" | ${getPSTTime()} PST`);
     return false;
   }
 
@@ -69,12 +72,12 @@ async function checkOnce(page, isFirstLoad) {
     (await addButton.count()) > 0 && (await addButton.isVisible());
 
   if (!isUnavailable && hasAddButton) {
-    console.log(`[IN STOCK] ${CONSOLE_NAME} | Title: "${pageTitle}"`);
+    console.log(`[IN STOCK] ${CONSOLE_NAME} | ${getPSTTime()} PST`);
     await sendSpamBurst();
     return true;
   }
 
-  console.log(`[OUT OF STOCK] ${CONSOLE_NAME} | Checked at ${new Date().toLocaleTimeString()}`);
+  console.log(`[OUT OF STOCK] ${CONSOLE_NAME} | Checked at ${getPSTTime()} PST`);
   return false;
 }
 
@@ -85,7 +88,7 @@ async function run() {
 
   if (TEST_ALERT) {
     await sendAlert(
-      "TEST: PS5 Pro 20s Monitor Live",
+      "TEST: PS5 Pro 10s Monitor Live",
       "Your 24/7 PS5 Pro monitor is working. Real drops will spam 6 max-priority alerts!",
       "high"
     );
@@ -114,14 +117,12 @@ async function run() {
 
   const page = await context.newPage();
 
-  // If manual test mode, do 1 quick check and exit immediately
   if (TEST_ALERT) {
     await checkOnce(page, true);
     await browser.close();
     return;
   }
 
-  // Otherwise loop every 20 seconds for 5.5 minutes until the next GitHub cron starts
   const endTime = Date.now() + RUN_DURATION_MS;
   let first = true;
 
