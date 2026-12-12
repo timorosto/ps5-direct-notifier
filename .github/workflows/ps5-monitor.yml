@@ -1,0 +1,37 @@
+name: PS5 Direct Restock Monitor
+
+on:
+  schedule:
+    # Runs automatically every 5 minutes 24/7 on GitHub servers
+    - cron: "*/5 * * * *"
+  workflow_dispatch:
+    inputs:
+      test_alert:
+        description: "Send a test push notification to your phone right now"
+        required: false
+        default: "false"
+        type: choice
+        options:
+          - "false"
+          - "true"
+
+jobs:
+  check-stock:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright & Chromium
+        run: npm install playwright && npx playwright install chromium
+
+      - name: Run PlayStation Direct stock check
+        env:
+          NTFY_TOPIC: ${{ secrets.NTFY_TOPIC }}
+          TEST_ALERT: ${{ github.event.inputs.test_alert || 'false' }}
+        run: node check-ps5.mjs
